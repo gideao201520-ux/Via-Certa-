@@ -59,7 +59,79 @@
     </div>
   </div>
 
-  <script src="../js/supabase-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const SUPABASE_URL = 'https://kvhksuqyjjufncgfjpxd.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_5FePpcwCjEhjW5ZauEvPSw_DbGkUePa';
+  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  function generateTrackingCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = 'ENT-';
+    for (let i = 0; i < 5; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return code;
+  }
+
+  (async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) window.location.href = 'login.html';
+  })();
+
+  async function criarEntrega() {
+    const client_name = document.getElementById('client_name').value.trim();
+    const client_phone = document.getElementById('client_phone').value.trim();
+    const pickup_address = document.getElementById('pickup_address').value.trim();
+    const delivery_address = document.getElementById('delivery_address').value.trim();
+    const notes = document.getElementById('notes').value.trim();
+
+    if (!client_name || !pickup_address || !delivery_address) {
+      alert('Preencha os campos obrigatorios.');
+      return;
+    }
+
+    const btn = document.getElementById('btn-criar');
+    btn.disabled = true;
+    btn.textContent = 'Criando...';
+
+    const tracking_code = generateTrackingCode();
+
+    const { data, error } = await supabase
+      .from('deliveries')
+      .insert({
+        tracking_code: tracking_code,
+        client_name: client_name,
+        client_phone: client_phone || null,
+        pickup_address: pickup_address,
+        delivery_address: delivery_address,
+        notes: notes || null,
+        status: 'pending'
+      })
+      .select()
+      .single();
+
+    if (error) {
+      alert('Erro ao criar: ' + error.message);
+      btn.disabled = false;
+      btn.textContent = 'Criar Pedido e Gerar Link';
+      return;
+    }
+
+    const link = window.location.origin + '/rastreio.html?code=' + tracking_code;
+    document.getElementById('codigo-gerado').textContent = tracking_code;
+    document.getElementById('link-gerado').value = link;
+    document.getElementById('btn-abrir-entrega').href = 'entrega.html?id=' + data.id;
+    document.getElementById('resultado').style.display = 'block';
+    document.getElementById('btn-criar').style.display = 'none';
+  }
+
+  function copiarLink() {
+    const input = document.getElementById('link-gerado');
+    navigator.clipboard.writeText(input.value);
+    alert('Link copiado!');
+  }
+</script>
   <script>
     // Proteção de rota
     (async () => {
