@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Solicitar Entrega</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Solicitar Entrega</h1>
+    </div>
+
+    <div id="alert" style="display:none;"></div>
+
+    <div class="card">
+      <div class="form-group">
+        <label for="client_name">Seu Nome *</label>
+        <input type="text" id="client_name" placeholder="Ex: Maria Silva" />
+      </div>
+
+      <div class="form-group">
+        <label for="client_phone">Seu WhatsApp *</label>
+        <input type="tel" id="client_phone" placeholder="(11) 98765-4321" />
+      </div>
+
+      <div class="form-group">
+        <label for="pickup_address">Endereço de Coleta *</label>
+        <input type="text" id="pickup_address" placeholder="Rua, número, bairro" />
+      </div>
+
+      <div class="form-group">
+        <label for="delivery_address">Endereço de Entrega *</label>
+        <input type="text" id="delivery_address" placeholder="Rua, número, bairro" />
+      </div>
+
+      <div class="form-group">
+        <label for="notes">Observações</label>
+        <textarea id="notes" placeholder="Interfone, referência, etc."></textarea>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="btn-enviar" onclick="enviarSolicitacao()">
+      Enviar Solicitação
+    </button>
+
+    <div id="sucesso" style="display:none;" class="card mt-4">
+      <div class="alert alert-success">Solicitação enviada com sucesso!</div>
+      <p>Em breve você receberá o link de rastreamento no WhatsApp.</p>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://kvhksuqyjjufncgfjpxd.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_5FePpcwCjEhjW5ZauEvPSw_DbGkUePa';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function generateTrackingCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = 'ENT-';
+      for (let i = 0; i < 5; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
+    async function enviarSolicitacao() {
+      const client_name = document.getElementById('client_name').value.trim();
+      const client_phone = document.getElementById('client_phone').value.trim();
+      const pickup_address = document.getElementById('pickup_address').value.trim();
+      const delivery_address = document.getElementById('delivery_address').value.trim();
+      const notes = document.getElementById('notes').value.trim();
+
+      if (!client_name || !client_phone || !pickup_address || !delivery_address) {
+        alert('Preencha todos os campos obrigatórios.');
+        return;
+      }
+
+      const btn = document.getElementById('btn-enviar');
+      btn.disabled = true;
+      btn.textContent = 'Enviando...';
+
+      const tracking_code = generateTrackingCode();
+
+      const { error } = await db
+        .from('deliveries')
+        .insert({
+          tracking_code: tracking_code,
+          client_name: client_name,
+          client_phone: client_phone,
+          pickup_address: pickup_address,
+          delivery_address: delivery_address,
+          notes: notes || null,
+          status: 'pending'
+        });
+
+      if (error) {
+        alert('Erro ao enviar: ' + error.message);
+        btn.disabled = false;
+        btn.textContent = 'Enviar Solicitação';
+        return;
+      }
+
+      document.getElementById('sucesso').style.display = 'block';
+      document.getElementById('btn-enviar').style.display = 'none';
+    }
+  </script>
+</body>
+</html>
