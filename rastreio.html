@@ -30,7 +30,11 @@
 
       <div id="map"></div>
 
-      <div class="card">
+      <button class="btn btn-primary mt-2" id="btn-google" onclick="abrirGoogleMaps()" style="display:none;">
+        Ver no Google Maps
+      </button>
+
+      <div class="card mt-3">
         <p style="font-weight:600; margin-bottom:12px;">Acompanhe o status</p>
         <ul class="timeline" id="timeline"></ul>
       </div>
@@ -125,6 +129,7 @@
       delivery = data;
       renderizar();
       initMap();
+      atualizarBotaoGoogle();
     })();
 
     function mostrarErro() {
@@ -174,6 +179,22 @@
 
       marker = L.marker([lat, lng]).addTo(map)
         .bindPopup('Localizacao do entregador').openPopup();
+    }
+
+    function atualizarBotaoGoogle() {
+      const btn = document.getElementById('btn-google');
+      if (delivery && delivery.current_lat && delivery.current_lng) {
+        btn.style.display = 'block';
+      }
+    }
+
+    function abrirGoogleMaps() {
+      if (!delivery || !delivery.current_lat || !delivery.current_lng) {
+        alert('Localizacao ainda nao disponivel.');
+        return;
+      }
+      const url = 'https://www.google.com/maps?q=' + delivery.current_lat + ',' + delivery.current_lng;
+      window.open(url, '_blank');
     }
   </script>
 </body>
