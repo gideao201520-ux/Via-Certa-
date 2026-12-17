@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>Login – Entrega Rápida</title>
-  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -27,9 +27,8 @@
     <button class="btn btn-primary" id="btn-login" onclick="fazerLogin()">Entrar</button>
   </div>
 
-  <script src="../js/supabase-config.js"></script>
+  <script src="supabase-config.js"></script>
   <script>
-    // Se já estiver logado, redireciona
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (session) {
@@ -70,7 +69,6 @@
       el.style.display = 'block';
     }
 
-    // Enter para enviar
     document.getElementById('password').addEventListener('keyup', (e) => {
       if (e.key === 'Enter') fazerLogin();
     });
