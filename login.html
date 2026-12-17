@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>Login – Entrega Rápida</title>
+  <title>Login - Entrega Rapida</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <div class="login-box">
-    <h1>Entrega Rápida</h1>
+    <h1>Entrega Rapida</h1>
     <p class="text-center text-muted mb-3">Acesso do prestador</p>
 
     <div id="alert" style="display:none;"></div>
@@ -40,7 +40,6 @@
       const email = document.getElementById('email').value.trim();
       const password = document.getElementById('password').value;
       const btn = document.getElementById('btn-login');
-      const alertBox = document.getElementById('alert');
 
       if (!email || !password) {
         showAlert('Preencha e-mail e senha.', 'error');
@@ -64,12 +63,12 @@
 
     function showAlert(msg, type) {
       const el = document.getElementById('alert');
-      el.className = `alert alert-${type}`;
+      el.className = 'alert alert-' + type;
       el.textContent = msg;
       el.style.display = 'block';
     }
 
-    document.getElementById('password').addEventListener('keyup', (e) => {
+    document.getElementById('password').addEventListener('keyup', function(e) {
       if (e.key === 'Enter') fazerLogin();
     });
   </script>
