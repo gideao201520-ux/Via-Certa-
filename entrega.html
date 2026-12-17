@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Entrega – Entrega Rápida</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <a href="painel.html" class="back">←</a>
+      <h1 id="titulo-codigo">...</h1>
+      <div style="width:40px;"></div>
+    </div>
+
+    <div id="alert" style="display:none;"></div>
+
+    <div class="card">
+      <div id="info-cliente" class="card-meta"></div>
+    </div>
+
+    <div id="map"></div>
+
+    <div class="card">
+      <p style="font-weight:600; margin-bottom:8px;">Atualizar Status</p>
+      <ul class="status-list" id="lista-status">
+        <li data-status="pending">Aguardando início</li>
+        <li data-status="going_to_pickup">A caminho da coleta</li>
+        <li data-status="arrived_pickup">Chegou na coleta</li>
+        <li data-status="picked_up">Pedido coletado</li>
+        <li data-status="in_transit">A caminho da entrega</li>
+        <li data-status="arrived_delivery">Chegou no destino</li>
+        <li data-status="delivered">Entregue</li>
+        <li data-status="cancelled">Cancelado</li>
+      </ul>
+    </div>
+
+    <button class="btn btn-primary" id="btn-gps" onclick="toggleGps(deliveryId)">
+      📍 Ativar Localização GPS
+    </button>
+
+    <button class="btn btn-outline mt-2" onclick="copiarLinkRastreio()">
+      📋 Copiar Link de Rastreamento
+    </button>
+
+    <div style="height: 30px;"></div>
+  </div>
+
+  <script src="../js/supabase-config.js"></script>
+  <script src="../js/gps.js"></script>
+  <script>
+    let deliveryId = null;
+    let delivery = null;
+    let map = null;
+    let marker = null;
+
+    // Proteção + carregar dados
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      deliveryId = params.get('id');
+      if (!deliveryId) {
+        alert('Entrega não encontrada');
+        window.location.href = 'painel.html';
+        return;
+      }
+
+      await carregarEntrega();
+      initMap();
+      setupStatusClicks();
+    })();
+
+    async function carregarEntrega() {
+      const { data, error } = await supabase
+        .from('deliveries')
+        .select('*')
+        .eq('id', deliveryId)
+        .single();
+
+      if (error || !data) {
+        alert('Erro ao carregar entrega');
+        window.location.href = 'painel.html';
+        return;
+      }
+
+      delivery = data;
+      document.getElementById('titulo-codigo').textContent = data.tracking_code;
+      document.getElementById('info-cliente').innerHTML = `
+        <strong>${data.client_name}</strong> ${data.client_phone ? '· ' + data.client_phone : ''}<br/>
+        <span class="text-muted">Coleta:</span> ${data.pickup_address}<br/>
+        <span class="text-muted">Entrega:</span> ${data.delivery_address}
+        ${data.notes ? '<br/><span class="text-muted">Obs:</span> ' + data.notes : ''}
+      `;
+
+      // Marca status atual
+      document.querySelectorAll('#lista-status li').forEach(li => {
+        li.classList.remove('active', 'done');
+        if (li.dataset.status === data.status) {
+          li.classList.add('active');
+        }
+      });
+    }
+
+    function initMap() {
+      // Centro padrão (pode ser ajustado depois)
+      const lat = delivery.current_lat || -23.5505;
+      const lng = delivery.current_lng || -46.6333;
+
+      map = L.map('map').setView([lat, lng], 14);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+      }).addTo(map);
+
+      marker = L.marker([lat, lng]).addTo(map)
+        .bindPopup('Sua localização').openPopup();
+    }
+
+    function setupStatusClicks() {
+      document.querySelectorAll('#lista-status li').forEach(li => {
+        li.addEventListener('click', async () => {
+          const novoStatus = li.dataset.status;
+          if (novoStatus === delivery.status) return;
+
+          const { error } = await supabase
+            .from('deliveries')
+            .update({
+              status: novoStatus,
+              completed_at: novoStatus === 'delivered' ? new Date().toISOString() : null
+            })
+            .eq('id', deliveryId);
+
+          if (error) {
+            showAlert('Erro ao atualizar status: ' + error.message, 'error');
+            return;
+          }
+
+          delivery.status = novoStatus;
+          document.querySelectorAll('#lista-status li').forEach(el => {
+            el.classList.remove('active');
+          });
+          li.classList.add('active');
+          showAlert('Status atualizado: ' + getStatusLabel(novoStatus), 'success');
+        });
+      });
+    }
+
+    function copiarLinkRastreio() {
+      const baseUrl = window.location.origin;
+      const link = `${baseUrl}/rastreio.html?code=${delivery.tracking_code}`;
+      navigator.clipboard.writeText(link).then(() => {
+        showAlert('Link copiado! Cole no WhatsApp do cliente.', 'success');
+      });
+    }
+
+    function showAlert(msg, type) {
+      const el = document.getElementById('alert');
+      el.className = `alert alert-${type}`;
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => el.style.display = 'none', 3500);
+    }
+
+    // Atualiza o marcador quando a localização muda (opcional)
+    setInterval(async () => {
+      if (!deliveryId || !map) return;
+      const { data } = await supabase
+        .from('deliveries')
+        .select('current_lat, current_lng')
+        .eq('id', deliveryId)
+        .single();
+
+      if (data && data.current_lat && data.current_lng) {
+        marker.setLatLng([data.current_lat, data.current_lng]);
+      }
+    }, 10000);
+  </script>
+</body>
+</html>

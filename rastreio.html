@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Rastreamento de Entrega</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Rastreamento</h1>
+    </div>
+
+    <div id="loading" class="loading">Carregando informações da entrega...</div>
+
+    <div id="conteudo" style="display:none;">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div class="card-title" id="codigo"></div>
+            <div class="card-meta" id="cliente"></div>
+          </div>
+          <span class="badge" id="badge-status"></span>
+        </div>
+      </div>
+
+      <div id="map"></div>
+
+      <div class="card">
+        <p style="font-weight:600; margin-bottom:12px;">Acompanhe o status</p>
+        <ul class="timeline" id="timeline"></ul>
+      </div>
+
+      <div class="card">
+        <p><strong>Coleta:</strong></p>
+        <p class="text-muted" id="end-coleta"></p>
+        <p class="mt-2"><strong>Entrega:</strong></p>
+        <p class="text-muted" id="end-entrega"></p>
+        <p class="mt-2" id="observacoes" style="display:none;"></p>
+      </div>
+
+      <p class="text-center text-muted mt-4" style="font-size:0.8rem;">
+        Atualização automática em tempo real
+      </p>
+    </div>
+
+    <div id="erro" style="display:none;" class="card">
+      <div class="alert alert-error">
+        Entrega não encontrada. Verifique o link e tente novamente.
+      </div>
+    </div>
+  </div>
+
+  <script src="js/supabase-config.js"></script>
+  <script>
+    let map = null;
+    let marker = null;
+    let delivery = null;
+
+    const STATUS_ORDER = [
+      'pending',
+      'going_to_pickup',
+      'arrived_pickup',
+      'picked_up',
+      'in_transit',
+      'arrived_delivery',
+      'delivered'
+    ];
+
+    (async () => {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+
+      if (!code) {
+        mostrarErro();
+        return;
+      }
+
+      // Busca a entrega
+      const { data, error } = await supabase
+        .from('deliveries')
+        .select('*')
+        .eq('tracking_code', code)
+        .single();
+
+      if (error || !data) {
+        mostrarErro();
+        return;
+      }
+
+      delivery = data;
+      renderizar();
+      initMap();
+      escutarRealtime();
+    })();
+
+    function mostrarErro() {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('erro').style.display = 'block';
+    }
+
+    function renderizar() {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('conteudo').style.display = 'block';
+
+      document.getElementById('codigo').textContent = delivery.tracking_code;
+      document.getElementById('cliente').textContent = delivery.client_name;
+      document.getElementById('badge-status').textContent = getStatusLabel(delivery.status);
+      document.getElementById('badge-status').style.background = getStatusColor(delivery.status);
+      document.getElementById('end-coleta').textContent = delivery.pickup_address;
+      document.getElementById('end-entrega').textContent = delivery.delivery_address;
+
+      if (delivery.notes) {
+        document.getElementById('observacoes').style.display = 'block';
+        document.getElementById('observacoes').innerHTML = `<strong>Obs:</strong> ${delivery.notes}`;
+      }
+
+      // Timeline
+      const currentIdx = STATUS_ORDER.indexOf(delivery.status);
+      const timeline = document.getElementById('timeline');
+      timeline.innerHTML = STATUS_ORDER.map((st, idx) => {
+        let cls = '';
+        if (delivery.status === 'cancelled') {
+          cls = st === 'pending' ? 'done' : '';
+        } else if (idx < currentIdx) {
+          cls = 'done';
+        } else if (idx === currentIdx) {
+          cls = 'current';
+        }
+
+        const icon = cls === 'done' ? '✓' : (cls === 'current' ? '●' : '');
+        return `
+          <li class="${cls}">
+            <div class="dot">${icon}</div>
+            <div class="content">
+              <div class="label">${getStatusLabel(st)}</div>
+            </div>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function initMap() {
+      const lat = delivery.current_lat || -23.5505;
+      const lng = delivery.current_lng || -46.6333;
+
+      map = L.map('map').setView([lat, lng], 14);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+      }).addTo(map);
+
+      marker = L.marker([lat, lng]).addTo(map)
+        .bindPopup('Localização do entregador').openPopup();
+    }
+
+    function escutarRealtime() {
+      supabase
+        .channel('delivery-' + delivery.id)
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'deliveries',
+            filter: `id=eq.${delivery.id}`
+          },
+          (payload) => {
+            delivery = payload.new;
+            renderizar();
+
+            // Atualiza posição no mapa
+            if (delivery.current_lat && delivery.current_lng && marker) {
+              const newLatLng = [delivery.current_lat, delivery.current_lng];
+              marker.setLatLng(newLatLng);
+              map.panTo(newLatLng);
+            }
+          }
+        )
+        .subscribe();
+    }
+  </script>
+</body>
+</html>
