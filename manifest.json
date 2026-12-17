@@ -7,9 +7,16 @@
   "theme_color": "#2563eb",
   "icons": [
     {
-      "src": "https://via-certa-six.vercel.app/favicon.ico",
+      "src": "https://cdn-icons-png.flaticon.com/512/3097/3097180.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3097/3097180.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
