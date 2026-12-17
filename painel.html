@@ -90,7 +90,7 @@
       if ('Notification' in window && Notification.permission === 'granted') {
         new Notification('Nova solicitação!', {
           body: nome + ' pediu uma entrega',
-          icon: 'logo.jpg'
+          icon: 'icon-192.png'
         });
       }
       tocarSom();
@@ -137,6 +137,7 @@
           schema: 'public',
           table: 'deliveries'
         }, function(payload) {
+          alert('Novo pedido chegou!');
           const novo = payload.new;
           mostrarNotificacao(novo.client_name || 'Cliente');
           carregarEntregas();
