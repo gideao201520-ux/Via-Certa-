@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>Painel – Entrega Rápida</title>
-  <link rel="stylesheet" href="../css/style.css" />
+  <title>Painel - Entrega Rapida</title>
+  <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <div class="container">
     <div class="header">
-      <h1>Entrega Rápida</h1>
+      <h1>Entrega Rapida</h1>
       <button class="btn btn-sm btn-outline" onclick="sair()">Sair</button>
     </div>
 
@@ -31,12 +31,11 @@
     </div>
   </div>
 
-  <script src="../js/supabase-config.js"></script>
+  <script src="supabase-config.js"></script>
   <script>
     let filtroAtual = 'ativas';
     let entregas = [];
 
-    // Proteção de rota
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
@@ -55,7 +54,7 @@
 
       if (error) {
         document.getElementById('lista-entregas').innerHTML =
-          `<div class="alert alert-error">Erro ao carregar: ${error.message}</div>`;
+          '<div class="alert alert-error">Erro ao carregar: ' + error.message + '</div>';
         return;
       }
 
@@ -65,10 +64,8 @@
 
     function filtrar(tipo) {
       filtroAtual = tipo;
-
-      // Atualiza visual dos botões
-      ['ativas', 'todas', 'finalizadas'].forEach(t => {
-        const btn = document.getElementById(`filtro-${t}`);
+      ['ativas', 'todas', 'finalizadas'].forEach(function(t) {
+        var btn = document.getElementById('filtro-' + t);
         if (t === tipo) {
           btn.style.background = '#2563eb';
           btn.style.color = 'white';
@@ -77,46 +74,42 @@
           btn.style.color = '#374151';
         }
       });
-
       renderizar();
     }
 
     function renderizar() {
-      const container = document.getElementById('lista-entregas');
-      let lista = [...entregas];
+      var container = document.getElementById('lista-entregas');
+      var lista = entregas.slice();
 
       if (filtroAtual === 'ativas') {
-        lista = lista.filter(e => !['delivered', 'cancelled'].includes(e.status));
+        lista = lista.filter(function(e) {
+          return e.status !== 'delivered' && e.status !== 'cancelled';
+        });
       } else if (filtroAtual === 'finalizadas') {
-        lista = lista.filter(e => ['delivered', 'cancelled'].includes(e.status));
+        lista = lista.filter(function(e) {
+          return e.status === 'delivered' || e.status === 'cancelled';
+        });
       }
 
       if (lista.length === 0) {
-        container.innerHTML = `
-          <div class="empty-state">
-            <p>Nenhuma entrega encontrada.</p>
-            <p class="mt-2">Clique em <strong>+ Nova Entrega</strong> para começar.</p>
-          </div>`;
+        container.innerHTML = '<div class="empty-state"><p>Nenhuma entrega encontrada.</p><p class="mt-2">Clique em <strong>+ Nova Entrega</strong> para comecar.</p></div>';
         return;
       }
 
-      container.innerHTML = lista.map(e => `
-        <a href="entrega.html?id=${e.id}" style="text-decoration:none; color:inherit;">
-          <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <div class="card-title">${e.tracking_code}</div>
-              <span class="badge" style="background:${getStatusColor(e.status)}">
-                ${getStatusLabel(e.status)}
-              </span>
-            </div>
-            <div class="card-meta mt-2">
-              <strong>${e.client_name}</strong><br/>
-              Coleta: ${e.pickup_address}<br/>
-              Entrega: ${e.delivery_address}
-            </div>
-          </div>
-        </a>
-      `).join('');
+      container.innerHTML = lista.map(function(e) {
+        return '<a href="entrega.html?id=' + e.id + '" style="text-decoration:none; color:inherit;">' +
+          '<div class="card">' +
+            '<div style="display:flex; justify-content:space-between; align-items:center;">' +
+              '<div class="card-title">' + e.tracking_code + '</div>' +
+              '<span class="badge" style="background:' + getStatusColor(e.status) + '">' + getStatusLabel(e.status) + '</span>' +
+            '</div>' +
+            '<div class="card-meta mt-2">' +
+              '<strong>' + e.client_name + '</strong><br/>' +
+              'Coleta: ' + e.pickup_address + '<br/>' +
+              'Entrega: ' + e.delivery_address +
+            '</div>' +
+          '</div></a>';
+      }).join('');
     }
 
     async function sair() {
