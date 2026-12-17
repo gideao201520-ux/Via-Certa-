@@ -50,8 +50,25 @@
     <div style="height: 30px;"></div>
   </div>
 
-  <script src="supabase-config.js"></script>
   <script>
+    const SUPABASE_URL = 'https://kvhksuqyjjufncgfjpxd.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_5FePpcwCjEhjW5ZauEvPSw_DbGkUePa';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function getStatusLabel(status) {
+      const labels = {
+        pending: 'Aguardando início',
+        going_to_pickup: 'A caminho da coleta',
+        arrived_pickup: 'Chegou na coleta',
+        picked_up: 'Pedido coletado',
+        in_transit: 'A caminho da entrega',
+        arrived_delivery: 'Chegou no destino',
+        delivered: 'Entregue',
+        cancelled: 'Cancelado'
+      };
+      return labels[status] || status;
+    }
+
     let deliveryId = null;
     let delivery = null;
     let map = null;
@@ -60,7 +77,7 @@
     let isSharing = false;
 
     (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await db.auth.getSession();
       if (!session) {
         window.location.href = 'login.html';
         return;
@@ -80,7 +97,7 @@
     })();
 
     async function carregarEntrega() {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from('deliveries')
         .select('*')
         .eq('id', deliveryId)
@@ -128,7 +145,7 @@
           var novoStatus = li.dataset.status;
           if (novoStatus === delivery.status) return;
 
-          var { error } = await supabase
+          var { error } = await db
             .from('deliveries')
             .update({
               status: novoStatus,
@@ -137,7 +154,7 @@
             .eq('id', deliveryId);
 
           if (error) {
-            showAlert('Erro ao atualizar status: ' + error.message, 'error');
+            alert('Erro ao atualizar status: ' + error.message);
             return;
           }
 
@@ -146,7 +163,7 @@
             el.classList.remove('active');
           });
           li.classList.add('active');
-          showAlert('Status atualizado: ' + getStatusLabel(novoStatus), 'success');
+          alert('Status atualizado: ' + getStatusLabel(novoStatus));
         });
       });
     }
@@ -194,7 +211,7 @@
       var lat = position.coords.latitude;
       var lng = position.coords.longitude;
 
-      await supabase
+      await db
         .from('deliveries')
         .update({
           current_lat: lat,
@@ -225,16 +242,8 @@
     function copiarLinkRastreio() {
       var link = window.location.origin + '/rastreio.html?code=' + delivery.tracking_code;
       navigator.clipboard.writeText(link).then(function() {
-        showAlert('Link copiado! Cole no WhatsApp do cliente.', 'success');
+        alert('Link copiado!');
       });
-    }
-
-    function showAlert(msg, type) {
-      var el = document.getElementById('alert');
-      el.className = 'alert alert-' + type;
-      el.textContent = msg;
-      el.style.display = 'block';
-      setTimeout(function() { el.style.display = 'none'; }, 3500);
     }
   </script>
 </body>
