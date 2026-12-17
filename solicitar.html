@@ -6,6 +6,28 @@
   <title>Solicitar Entrega - Via Certa</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    .sugestoes {
+      position: absolute;
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      max-height: 200px;
+      overflow-y: auto;
+      width: 100%;
+      z-index: 100;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .sugestoes div {
+      padding: 10px 12px;
+      cursor: pointer;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .sugestoes div:hover {
+      background: #f5f5f5;
+    }
+    .form-group { position: relative; }
+  </style>
 </head>
 <body>
   <div class="container">
@@ -28,12 +50,14 @@
 
       <div class="form-group">
         <label for="pickup_address">Endereço de Coleta *</label>
-        <input type="text" id="pickup_address" placeholder="Rua, número, bairro, cidade" />
+        <input type="text" id="pickup_address" placeholder="Digite a rua e número" autocomplete="off" />
+        <div id="sugestoes-pickup" class="sugestoes" style="display:none;"></div>
       </div>
 
       <div class="form-group">
         <label for="delivery_address">Endereço de Entrega *</label>
-        <input type="text" id="delivery_address" placeholder="Rua, número, bairro, cidade" />
+        <input type="text" id="delivery_address" placeholder="Digite a rua e número" autocomplete="off" />
+        <div id="sugestoes-delivery" class="sugestoes" style="display:none;"></div>
       </div>
 
       <div class="form-group">
@@ -49,7 +73,7 @@
         </div>
       </div>
 
-      <button class="btn btn-outline" onclick="calcularPreco()">Calcular Valor</button>
+      <button class="btn btn-outline" id="btn-calcular" onclick="calcularPreco()">Calcular Valor</button>
 
       <div id="resultado-calculo" style="display:none; margin-top:16px; padding:12px; background:#f0fdf4; border-radius:8px;">
         <p><strong>Distância estimada:</strong> <span id="distancia"></span> km</p>
@@ -75,6 +99,8 @@
 
     let precoCalculado = null;
     let distanciaCalculada = null;
+    let pickupCoords = null;
+    let deliveryCoords = null;
 
     function generateTrackingCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -85,13 +111,51 @@
       return code;
     }
 
-    async function geocode(endereco) {
-      const url = 'https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(endereco + ', Brasil') + '&limit=1';
-      const res = await fetch(url, { headers: { 'Accept-Language': 'pt-BR' } });
-      const data = await res.json();
-      if (!data || data.length === 0) return null;
-      return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
+    async function buscarSugestoes(query, containerId, inputId, coordVar) {
+      if (query.length < 4) {
+        document.getElementById(containerId).style.display = 'none';
+        return;
+      }
+
+      const url = 'https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(query + ', Brasil') + '&limit=5&countrycodes=br';
+      try {
+        const res = await fetch(url, { headers: { 'Accept-Language': 'pt-BR' } });
+        const data = await res.json();
+        const container = document.getElementById(containerId);
+        container.innerHTML = '';
+
+        if (!data || data.length === 0) {
+          container.style.display = 'none';
+          return;
+        }
+
+        data.forEach(item => {
+          const div = document.createElement('div');
+          div.textContent = item.display_name;
+          div.onclick = function() {
+            document.getElementById(inputId).value = item.display_name;
+            if (coordVar === 'pickup') {
+              pickupCoords = { lat: parseFloat(item.lat), lon: parseFloat(item.lon) };
+            } else {
+              deliveryCoords = { lat: parseFloat(item.lat), lon: parseFloat(item.lon) };
+            }
+            container.style.display = 'none';
+          };
+          container.appendChild(div);
+        });
+        container.style.display = 'block';
+      } catch (e) {
+        document.getElementById(containerId).style.display = 'none';
+      }
     }
+
+    document.getElementById('pickup_address').addEventListener('input', function() {
+      buscarSugestoes(this.value, 'sugestoes-pickup', 'pickup_address', 'pickup');
+    });
+
+    document.getElementById('delivery_address').addEventListener('input', function() {
+      buscarSugestoes(this.value, 'sugestoes-delivery', 'delivery_address', 'delivery');
+    });
 
     function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
       const R = 6371;
@@ -101,7 +165,7 @@
                 Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
                 Math.sin(dLon/2) * Math.sin(dLon/2);
       const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-      return R * c;
+      return R * c * 1.3;
     }
 
     function calcularPrecoFinal(km, valorDeclarado, urgente) {
@@ -121,60 +185,37 @@
       let adicionalUrgencia = urgente ? subtotal * 0.50 : 0;
       let total = subtotal + adicionalUrgencia;
 
-      return { preco: total, consulta: false, base, adicionalValor, adicionalUrgencia };
+      return { preco: total, consulta: false };
     }
 
-    async function calcularPreco() {
-      const pickup = document.getElementById('pickup_address').value.trim();
-      const delivery = document.getElementById('delivery_address').value.trim();
+    function calcularPreco() {
       const valor = parseFloat(document.getElementById('valor_declarado').value) || 0;
       const urgente = document.querySelector('input[name="urgente"]:checked').value === 'sim';
 
-      if (!pickup || !delivery) {
-        alert('Preencha os dois endereços.');
+      if (!pickupCoords || !deliveryCoords) {
+        alert('Selecione os endereços nas sugestões que aparecem enquanto digita.');
         return;
       }
 
-      const btn = event.target;
-      btn.disabled = true;
-      btn.textContent = 'Calculando...';
+      const km = calcularDistanciaKm(pickupCoords.lat, pickupCoords.lon, deliveryCoords.lat, deliveryCoords.lon);
+      distanciaCalculada = km;
 
-      try {
-        const coord1 = await geocode(pickup);
-        const coord2 = await geocode(delivery);
+      const resultado = calcularPrecoFinal(km, valor, urgente);
 
-        if (!coord1 || !coord2) {
-          alert('Não foi possível localizar um dos endereços. Tente ser mais específico (rua, número, bairro, cidade).');
-          btn.disabled = false;
-          btn.textContent = 'Calcular Valor';
-          return;
-        }
+      document.getElementById('distancia').textContent = km.toFixed(1);
+      document.getElementById('resultado-calculo').style.display = 'block';
 
-        const km = calcularDistanciaKm(coord1.lat, coord1.lon, coord2.lat, coord2.lon);
-        distanciaCalculada = km;
-
-        const resultado = calcularPrecoFinal(km, valor, urgente);
-
-        document.getElementById('distancia').textContent = km.toFixed(1);
-        document.getElementById('resultado-calculo').style.display = 'block';
-
-        if (resultado.consulta) {
-          document.getElementById('preco-final').textContent = 'SOB CONSULTA';
-          document.getElementById('aviso-consulta').style.display = 'block';
-          precoCalculado = null;
-          document.getElementById('btn-enviar').disabled = true;
-        } else {
-          document.getElementById('preco-final').textContent = 'R$ ' + resultado.preco.toFixed(2).replace('.', ',');
-          document.getElementById('aviso-consulta').style.display = 'none';
-          precoCalculado = resultado.preco;
-          document.getElementById('btn-enviar').disabled = false;
-        }
-      } catch (e) {
-        alert('Erro ao calcular: ' + e.message);
+      if (resultado.consulta) {
+        document.getElementById('preco-final').textContent = 'SOB CONSULTA';
+        document.getElementById('aviso-consulta').style.display = 'block';
+        precoCalculado = null;
+        document.getElementById('btn-enviar').disabled = true;
+      } else {
+        document.getElementById('preco-final').textContent = 'R$ ' + resultado.preco.toFixed(2).replace('.', ',');
+        document.getElementById('aviso-consulta').style.display = 'none';
+        precoCalculado = resultado.preco;
+        document.getElementById('btn-enviar').disabled = false;
       }
-
-      btn.disabled = false;
-      btn.textContent = 'Calcular Valor';
     }
 
     async function enviarSolicitacao() {
