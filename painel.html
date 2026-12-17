@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>Painel - Entrega Rapida</title>
+  <title>Via Certa Entregas</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="manifest" href="manifest.json" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -16,7 +16,7 @@
 <body>
   <div class="container">
     <div class="header">
-      <h1>Entrega Rapida</h1>
+      <h1>Via Certa Entregas</h1>
       <button class="btn btn-sm btn-outline" onclick="sair()">Sair</button>
     </div>
 
@@ -70,6 +70,37 @@
       return colors[status] || '#6b7280';
     }
 
+    function tocarSom() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = 600;
+        osc.type = 'sine';
+        gain.gain.setValueAtTime(0.4, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.6);
+        osc.start(ctx.currentTime);
+        osc.stop(ctx.currentTime + 0.6);
+      } catch (e) {}
+    }
+
+    function mostrarNotificacao(nome) {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('Nova solicitação!', {
+          body: nome + ' pediu uma entrega',
+          icon: 'logo.jpg'
+        });
+      }
+      tocarSom();
+    }
+
+    // Pedir permissão de notificação
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+
     let filtroAtual = 'ativas';
     let entregas = [];
 
@@ -80,6 +111,7 @@
         return;
       }
       carregarEntregas();
+      escutarNovosPedidos();
     })();
 
     async function carregarEntregas() {
@@ -97,6 +129,20 @@
 
       entregas = data || [];
       renderizar();
+    }
+
+    function escutarNovosPedidos() {
+      db.channel('novos-pedidos')
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'deliveries'
+        }, function(payload) {
+          const novo = payload.new;
+          mostrarNotificacao(novo.client_name || 'Cliente');
+          carregarEntregas(); // atualiza a lista
+        })
+        .subscribe();
     }
 
     function filtrar(tipo) {
