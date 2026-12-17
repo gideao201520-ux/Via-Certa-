@@ -31,13 +31,44 @@
     </div>
   </div>
 
-  <script src="supabase-config.js"></script>
   <script>
+    const SUPABASE_URL = 'https://kvhksuqyjjufncgfjpxd.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_5FePpcwCjEhjW5ZauEvPSw_DbGkUePa';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function getStatusLabel(status) {
+      const labels = {
+        pending: 'Aguardando início',
+        going_to_pickup: 'A caminho da coleta',
+        arrived_pickup: 'Chegou na coleta',
+        picked_up: 'Pedido coletado',
+        in_transit: 'A caminho da entrega',
+        arrived_delivery: 'Chegou no destino',
+        delivered: 'Entregue',
+        cancelled: 'Cancelado'
+      };
+      return labels[status] || status;
+    }
+
+    function getStatusColor(status) {
+      const colors = {
+        pending: '#6b7280',
+        going_to_pickup: '#3b82f6',
+        arrived_pickup: '#8b5cf6',
+        picked_up: '#f59e0b',
+        in_transit: '#06b6d4',
+        arrived_delivery: '#10b981',
+        delivered: '#22c55e',
+        cancelled: '#ef4444'
+      };
+      return colors[status] || '#6b7280';
+    }
+
     let filtroAtual = 'ativas';
     let entregas = [];
 
     (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await db.auth.getSession();
       if (!session) {
         window.location.href = 'login.html';
         return;
@@ -46,7 +77,7 @@
     })();
 
     async function carregarEntregas() {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from('deliveries')
         .select('*')
         .order('created_at', { ascending: false })
@@ -92,7 +123,7 @@
       }
 
       if (lista.length === 0) {
-        container.innerHTML = '<div class="empty-state"><p>Nenhuma entrega encontrada.</p><p class="mt-2">Clique em <strong>+ Nova Entrega</strong> para comecar.</p></div>';
+        container.innerHTML = '<div class="empty-state"><p>Nenhuma entrega encontrada.</p></div>';
         return;
       }
 
@@ -113,7 +144,7 @@
     }
 
     async function sair() {
-      await supabase.auth.signOut();
+      await db.auth.signOut();
       window.location.href = 'login.html';
     }
   </script>
