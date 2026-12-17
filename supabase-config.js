@@ -1,7 +1,8 @@
 const SUPABASE_URL = 'https://kvhksuqyjjufncgfjpxd.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_5FePpcwCjEhjW5ZauEvPSw_DbGkUePa';
 
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Importante: colocar no window para as outras páginas conseguirem usar
+window.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const STATUS_LABELS = {
   pending: 'Aguardando início',
@@ -41,3 +42,8 @@ function generateTrackingCode() {
   }
   return code;
 }
+
+// Exportar funções também para o window (opcional, mas ajuda)
+window.getStatusLabel = getStatusLabel;
+window.getStatusColor = getStatusColor;
+window.generateTrackingCode = generateTrackingCode;
