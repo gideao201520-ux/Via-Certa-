@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>Rastreamento de Entrega</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -15,7 +15,7 @@
       <h1>Rastreamento</h1>
     </div>
 
-    <div id="loading" class="loading">Carregando informações da entrega...</div>
+    <div id="loading" class="loading">Carregando informacoes da entrega...</div>
 
     <div id="conteudo" style="display:none;">
       <div class="card">
@@ -44,18 +44,18 @@
       </div>
 
       <p class="text-center text-muted mt-4" style="font-size:0.8rem;">
-        Atualização automática em tempo real
+        Atualizacao automatica em tempo real
       </p>
     </div>
 
     <div id="erro" style="display:none;" class="card">
       <div class="alert alert-error">
-        Entrega não encontrada. Verifique o link e tente novamente.
+        Entrega nao encontrada. Verifique o link e tente novamente.
       </div>
     </div>
   </div>
 
-  <script src="js/supabase-config.js"></script>
+  <script src="supabase-config.js"></script>
   <script>
     let map = null;
     let marker = null;
@@ -80,7 +80,6 @@
         return;
       }
 
-      // Busca a entrega
       const { data, error } = await supabase
         .from('deliveries')
         .select('*')
@@ -116,13 +115,12 @@
 
       if (delivery.notes) {
         document.getElementById('observacoes').style.display = 'block';
-        document.getElementById('observacoes').innerHTML = `<strong>Obs:</strong> ${delivery.notes}`;
+        document.getElementById('observacoes').innerHTML = '<strong>Obs:</strong> ' + delivery.notes;
       }
 
-      // Timeline
       const currentIdx = STATUS_ORDER.indexOf(delivery.status);
       const timeline = document.getElementById('timeline');
-      timeline.innerHTML = STATUS_ORDER.map((st, idx) => {
+      timeline.innerHTML = STATUS_ORDER.map(function(st, idx) {
         let cls = '';
         if (delivery.status === 'cancelled') {
           cls = st === 'pending' ? 'done' : '';
@@ -133,14 +131,10 @@
         }
 
         const icon = cls === 'done' ? '✓' : (cls === 'current' ? '●' : '');
-        return `
-          <li class="${cls}">
-            <div class="dot">${icon}</div>
-            <div class="content">
-              <div class="label">${getStatusLabel(st)}</div>
-            </div>
-          </li>
-        `;
+        return '<li class="' + cls + '">' +
+          '<div class="dot">' + icon + '</div>' +
+          '<div class="content"><div class="label">' + getStatusLabel(st) + '</div></div>' +
+          '</li>';
       }).join('');
     }
 
@@ -154,32 +148,27 @@
       }).addTo(map);
 
       marker = L.marker([lat, lng]).addTo(map)
-        .bindPopup('Localização do entregador').openPopup();
+        .bindPopup('Localizacao do entregador').openPopup();
     }
 
     function escutarRealtime() {
       supabase
         .channel('delivery-' + delivery.id)
-        .on(
-          'postgres_changes',
-          {
-            event: 'UPDATE',
-            schema: 'public',
-            table: 'deliveries',
-            filter: `id=eq.${delivery.id}`
-          },
-          (payload) => {
-            delivery = payload.new;
-            renderizar();
+        .on('postgres_changes', {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'deliveries',
+          filter: 'id=eq.' + delivery.id
+        }, function(payload) {
+          delivery = payload.new;
+          renderizar();
 
-            // Atualiza posição no mapa
-            if (delivery.current_lat && delivery.current_lng && marker) {
-              const newLatLng = [delivery.current_lat, delivery.current_lng];
-              marker.setLatLng(newLatLng);
-              map.panTo(newLatLng);
-            }
+          if (delivery.current_lat && delivery.current_lng && marker) {
+            const newLatLng = [delivery.current_lat, delivery.current_lng];
+            marker.setLatLng(newLatLng);
+            map.panTo(newLatLng);
           }
-        )
+        })
         .subscribe();
     }
   </script>
