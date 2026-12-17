@@ -105,6 +105,39 @@
     let map = null;
     let marker = null;
     let delivery = null;
+    let lastStatus = null;
+
+    // Pedir permissão de notificação
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+
+    function tocarSom() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = 800;
+        osc.type = 'sine';
+        gain.gain.setValueAtTime(0.3, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+        osc.start(ctx.currentTime);
+        osc.stop(ctx.currentTime + 0.4);
+      } catch (e) {}
+    }
+
+    function mostrarNotificacao(status) {
+      const label = getStatusLabel(status);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('Atualização da entrega', {
+          body: 'Status: ' + label,
+          icon: 'https://cdn-icons-png.flaticon.com/512/3097/3097180.png'
+        });
+      }
+      tocarSom();
+    }
 
     (async () => {
       const params = new URLSearchParams(window.location.search);
@@ -127,9 +160,11 @@
       }
 
       delivery = data;
+      lastStatus = data.status;
       renderizar();
       initMap();
       atualizarBotaoGoogle();
+      escutarRealtime();
     })();
 
     function mostrarErro() {
@@ -195,6 +230,32 @@
       }
       const url = 'https://www.google.com/maps?q=' + delivery.current_lat + ',' + delivery.current_lng;
       window.open(url, '_blank');
+    }
+
+    function escutarRealtime() {
+      db.channel('delivery-' + delivery.id)
+        .on('postgres_changes', {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'deliveries',
+          filter: 'id=eq.' + delivery.id
+        }, function(payload) {
+          const novo = payload.new;
+          if (novo.status && novo.status !== lastStatus) {
+            mostrarNotificacao(novo.status);
+            lastStatus = novo.status;
+          }
+          delivery = novo;
+          renderizar();
+          atualizarBotaoGoogle();
+
+          if (novo.current_lat && novo.current_lng && marker) {
+            const pos = [novo.current_lat, novo.current_lng];
+            marker.setLatLng(pos);
+            map.panTo(pos);
+          }
+        })
+        .subscribe();
     }
   </script>
 </body>
