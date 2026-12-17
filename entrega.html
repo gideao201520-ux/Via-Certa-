@@ -3,132 +3,238 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>Nova Entrega - Entrega Rapida</title>
+  <title>Entrega - Entrega Rapida</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
   <div class="container">
     <div class="header">
       <a href="painel.html" class="back">←</a>
-      <h1>Nova Entrega</h1>
+      <h1 id="titulo-codigo">...</h1>
       <div style="width:40px;"></div>
     </div>
 
     <div id="alert" style="display:none;"></div>
 
     <div class="card">
-      <div class="form-group">
-        <label for="client_name">Nome do Cliente *</label>
-        <input type="text" id="client_name" placeholder="Ex: Joao Silva" />
-      </div>
-
-      <div class="form-group">
-        <label for="client_phone">Telefone / WhatsApp</label>
-        <input type="tel" id="client_phone" placeholder="(11) 98765-4321" />
-      </div>
-
-      <div class="form-group">
-        <label for="pickup_address">Endereco de Coleta *</label>
-        <input type="text" id="pickup_address" placeholder="Rua, numero, bairro" />
-      </div>
-
-      <div class="form-group">
-        <label for="delivery_address">Endereco de Entrega *</label>
-        <input type="text" id="delivery_address" placeholder="Rua, numero, bairro" />
-      </div>
-
-      <div class="form-group">
-        <label for="notes">Observacoes</label>
-        <textarea id="notes" placeholder="Interfone, ponto de referencia, etc."></textarea>
-      </div>
+      <div id="info-cliente" class="card-meta"></div>
     </div>
 
-    <button class="btn btn-primary" id="btn-criar" onclick="criarEntrega()">
-      Criar Pedido e Gerar Link
+    <div id="map"></div>
+
+    <div class="card">
+      <p style="font-weight:600; margin-bottom:8px;">Atualizar Status</p>
+      <ul class="status-list" id="lista-status">
+        <li data-status="pending">Aguardando inicio</li>
+        <li data-status="going_to_pickup">A caminho da coleta</li>
+        <li data-status="arrived_pickup">Chegou na coleta</li>
+        <li data-status="picked_up">Pedido coletado</li>
+        <li data-status="in_transit">A caminho da entrega</li>
+        <li data-status="arrived_delivery">Chegou no destino</li>
+        <li data-status="delivered">Entregue</li>
+        <li data-status="cancelled">Cancelado</li>
+      </ul>
+    </div>
+
+    <button class="btn btn-primary" id="btn-gps" onclick="toggleGps()">
+      Ativar Localizacao GPS
     </button>
 
-    <div id="resultado" style="display:none;" class="card mt-4">
-      <div class="alert alert-success">Pedido criado com sucesso!</div>
-      <p><strong>Codigo:</strong> <span id="codigo-gerado"></span></p>
-      <p class="mt-2"><strong>Link de rastreamento:</strong></p>
-      <input type="text" id="link-gerado" readonly style="width:100%; padding:10px; margin-top:6px; font-size:0.9rem;" />
-      <button class="btn btn-success mt-3" onclick="copiarLink()">Copiar Link</button>
-      <a id="btn-abrir-entrega" class="btn btn-outline mt-2" href="#">Abrir Entrega</a>
-    </div>
+    <button class="btn btn-outline mt-2" onclick="copiarLinkRastreio()">
+      Copiar Link de Rastreamento
+    </button>
+
+    <div style="height: 30px;"></div>
   </div>
 
   <script src="supabase-config.js"></script>
   <script>
+    let deliveryId = null;
+    let delivery = null;
+    let map = null;
+    let marker = null;
+    let watchId = null;
+    let isSharing = false;
+
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) window.location.href = 'login.html';
+      if (!session) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      deliveryId = params.get('id');
+      if (!deliveryId) {
+        alert('Entrega nao encontrada');
+        window.location.href = 'painel.html';
+        return;
+      }
+
+      await carregarEntrega();
+      initMap();
+      setupStatusClicks();
     })();
 
-    async function criarEntrega() {
-      const client_name = document.getElementById('client_name').value.trim();
-      const client_phone = document.getElementById('client_phone').value.trim();
-      const pickup_address = document.getElementById('pickup_address').value.trim();
-      const delivery_address = document.getElementById('delivery_address').value.trim();
-      const notes = document.getElementById('notes').value.trim();
-
-      if (!client_name || !pickup_address || !delivery_address) {
-        showAlert('Preencha os campos obrigatorios (*).', 'error');
-        return;
-      }
-
-      const btn = document.getElementById('btn-criar');
-      btn.disabled = true;
-      btn.textContent = 'Criando...';
-
-      const tracking_code = generateTrackingCode();
-
+    async function carregarEntrega() {
       const { data, error } = await supabase
         .from('deliveries')
-        .insert({
-          tracking_code: tracking_code,
-          client_name: client_name,
-          client_phone: client_phone,
-          pickup_address: pickup_address,
-          delivery_address: delivery_address,
-          notes: notes || null,
-          status: 'pending'
-        })
-        .select()
+        .select('*')
+        .eq('id', deliveryId)
         .single();
 
-      if (error) {
-        showAlert('Erro ao criar: ' + error.message, 'error');
-        btn.disabled = false;
-        btn.textContent = 'Criar Pedido e Gerar Link';
+      if (error || !data) {
+        alert('Erro ao carregar entrega');
+        window.location.href = 'painel.html';
         return;
       }
 
-      const baseUrl = window.location.origin;
-      const link = baseUrl + '/rastreio.html?code=' + tracking_code;
+      delivery = data;
+      document.getElementById('titulo-codigo').textContent = data.tracking_code;
+      document.getElementById('info-cliente').innerHTML =
+        '<strong>' + data.client_name + '</strong>' +
+        (data.client_phone ? ' · ' + data.client_phone : '') + '<br/>' +
+        '<span class="text-muted">Coleta:</span> ' + data.pickup_address + '<br/>' +
+        '<span class="text-muted">Entrega:</span> ' + data.delivery_address +
+        (data.notes ? '<br/><span class="text-muted">Obs:</span> ' + data.notes : '');
 
-      document.getElementById('codigo-gerado').textContent = tracking_code;
-      document.getElementById('link-gerado').value = link;
-      document.getElementById('btn-abrir-entrega').href = 'entrega.html?id=' + data.id;
-      document.getElementById('resultado').style.display = 'block';
-      document.getElementById('btn-criar').style.display = 'none';
-      document.getElementById('resultado').scrollIntoView({ behavior: 'smooth' });
+      document.querySelectorAll('#lista-status li').forEach(function(li) {
+        li.classList.remove('active');
+        if (li.dataset.status === data.status) {
+          li.classList.add('active');
+        }
+      });
     }
 
-    function copiarLink() {
-      const input = document.getElementById('link-gerado');
-      input.select();
-      navigator.clipboard.writeText(input.value).then(function() {
-        showAlert('Link copiado! Agora e so colar no WhatsApp.', 'success');
+    function initMap() {
+      var lat = delivery.current_lat || -23.5505;
+      var lng = delivery.current_lng || -46.6333;
+
+      map = L.map('map').setView([lat, lng], 14);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+      }).addTo(map);
+
+      marker = L.marker([lat, lng]).addTo(map)
+        .bindPopup('Sua localizacao').openPopup();
+    }
+
+    function setupStatusClicks() {
+      document.querySelectorAll('#lista-status li').forEach(function(li) {
+        li.addEventListener('click', async function() {
+          var novoStatus = li.dataset.status;
+          if (novoStatus === delivery.status) return;
+
+          var { error } = await supabase
+            .from('deliveries')
+            .update({
+              status: novoStatus,
+              completed_at: novoStatus === 'delivered' ? new Date().toISOString() : null
+            })
+            .eq('id', deliveryId);
+
+          if (error) {
+            showAlert('Erro ao atualizar status: ' + error.message, 'error');
+            return;
+          }
+
+          delivery.status = novoStatus;
+          document.querySelectorAll('#lista-status li').forEach(function(el) {
+            el.classList.remove('active');
+          });
+          li.classList.add('active');
+          showAlert('Status atualizado: ' + getStatusLabel(novoStatus), 'success');
+        });
+      });
+    }
+
+    function toggleGps() {
+      if (isSharing) {
+        stopSharingLocation();
+      } else {
+        startSharingLocation();
+      }
+    }
+
+    function startSharingLocation() {
+      if (!navigator.geolocation) {
+        alert('Seu navegador nao suporta geolocalizacao.');
+        return;
+      }
+
+      isSharing = true;
+      var options = { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 };
+
+      navigator.geolocation.getCurrentPosition(sendLocation, function(err) {
+        console.warn('Erro GPS:', err.message);
+      }, options);
+
+      watchId = navigator.geolocation.watchPosition(sendLocation, function(err) {
+        console.warn('Erro GPS:', err.message);
+      }, options);
+
+      updateGpsButton(true);
+    }
+
+    function stopSharingLocation() {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      isSharing = false;
+      updateGpsButton(false);
+    }
+
+    async function sendLocation(position) {
+      if (!deliveryId || !isSharing) return;
+
+      var lat = position.coords.latitude;
+      var lng = position.coords.longitude;
+
+      await supabase
+        .from('deliveries')
+        .update({
+          current_lat: lat,
+          current_lng: lng,
+          last_location_at: new Date().toISOString()
+        })
+        .eq('id', deliveryId);
+
+      if (marker) {
+        marker.setLatLng([lat, lng]);
+        map.panTo([lat, lng]);
+      }
+    }
+
+    function updateGpsButton(active) {
+      var btn = document.getElementById('btn-gps');
+      if (active) {
+        btn.textContent = 'GPS Ativo - Toque para parar';
+        btn.classList.remove('btn-primary');
+        btn.classList.add('btn-success');
+      } else {
+        btn.textContent = 'Ativar Localizacao GPS';
+        btn.classList.remove('btn-success');
+        btn.classList.add('btn-primary');
+      }
+    }
+
+    function copiarLinkRastreio() {
+      var link = window.location.origin + '/rastreio.html?code=' + delivery.tracking_code;
+      navigator.clipboard.writeText(link).then(function() {
+        showAlert('Link copiado! Cole no WhatsApp do cliente.', 'success');
       });
     }
 
     function showAlert(msg, type) {
-      const el = document.getElementById('alert');
+      var el = document.getElementById('alert');
       el.className = 'alert alert-' + type;
       el.textContent = msg;
       el.style.display = 'block';
-      setTimeout(function() { el.style.display = 'none'; }, 4000);
+      setTimeout(function() { el.style.display = 'none'; }, 3500);
     }
   </script>
 </body>
