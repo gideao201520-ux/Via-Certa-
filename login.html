@@ -3,13 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>Login - Entrega Rapida</title>
+  <title>Via Certa Entregas</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="manifest" href="manifest.json" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js');
+    }
+  </script>
 </head>
 <body>
   <div class="login-box">
-    <h1>Entrega Rapida</h1>
+    <h1>Via Certa Entregas</h1>
     <p class="text-center text-muted mb-3">Acesso do prestador</p>
 
     <div id="alert" style="display:none;"></div>
@@ -27,10 +33,13 @@
     <button class="btn btn-primary" id="btn-login" onclick="fazerLogin()">Entrar</button>
   </div>
 
-  <script src="supabase-config.js"></script>
   <script>
+    const SUPABASE_URL = 'https://kvhksuqyjjufncgfjpxd.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_5FePpcwCjEhjW5ZauEvPSw_DbGkUePa';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
     (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await db.auth.getSession();
       if (session) {
         window.location.href = 'painel.html';
       }
@@ -40,6 +49,7 @@
       const email = document.getElementById('email').value.trim();
       const password = document.getElementById('password').value;
       const btn = document.getElementById('btn-login');
+      const alertBox = document.getElementById('alert');
 
       if (!email || !password) {
         showAlert('Preencha e-mail e senha.', 'error');
@@ -49,7 +59,7 @@
       btn.disabled = true;
       btn.textContent = 'Entrando...';
 
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      const { data, error } = await db.auth.signInWithPassword({ email, password });
 
       if (error) {
         showAlert('E-mail ou senha incorretos.', 'error');
