@@ -1,53 +1,24 @@
-// =====================================================
-// CONFIGURAÇÃO DO SUPABASE
-// =====================================================
+# Entrega Rápida – Sistema de Rastreamento Individual
 
-const SUPABASE_URL = 'https://kvhksuqyjjufncgfjpxd.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_5FePpcwCjEhjW5ZauEvPSw_DbGkUePa';
+Sistema simples e privado de rastreamento de entregas em tempo real.
+Feito para prestador individual + clientes parceiros.
 
-// Inicializa o cliente Supabase
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+## O que o sistema faz
 
-// =====================================================
-// Helpers de Status (tradução amigável)
-// =====================================================
+- Você cria o pedido pelo painel
+- Gera um link único de rastreamento
+- Envia o link para o cliente no WhatsApp
+- Ativa o GPS no celular e atualiza os status
+- O cliente acompanha tudo em tempo real no link
 
-const STATUS_LABELS = {
-  pending: 'Aguardando início',
-  going_to_pickup: 'A caminho da coleta',
-  arrived_pickup: 'Chegou na coleta',
-  picked_up: 'Pedido coletado',
-  in_transit: 'A caminho da entrega',
-  arrived_delivery: 'Chegou no destino',
-  delivered: 'Entregue',
-  cancelled: 'Cancelado'
-};
+## Como usar
 
-const STATUS_COLORS = {
-  pending: '#6b7280',
-  going_to_pickup: '#3b82f6',
-  arrived_pickup: '#8b5cf6',
-  picked_up: '#f59e0b',
-  in_transit: '#06b6d4',
-  arrived_delivery: '#10b981',
-  delivered: '#22c55e',
-  cancelled: '#ef4444'
-};
+1. Acesse o painel: `/prestador/login.html`
+2. Faça login com o e-mail e senha criados no Supabase
+3. Crie uma nova entrega
+4. Copie o link de rastreamento e envie para o cliente
+5. Ative o GPS e atualize os status conforme a entrega avança
 
-function getStatusLabel(status) {
-  return STATUS_LABELS[status] || status;
-}
+## Configuração
 
-function getStatusColor(status) {
-  return STATUS_COLORS[status] || '#6b7280';
-}
-
-// Gera código de rastreio no formato ENT-XXXXX
-function generateTrackingCode() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = 'ENT-';
-  for (let i = 0; i < 5; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return code;
-}
+As chaves do Supabase estão no arquivo `js/supabase-config.js`.
