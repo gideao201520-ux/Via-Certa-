@@ -2,7 +2,7 @@
   "name": "Via Certa Entregas",
   "short_name": "Via Certa",
   "description": "Sistema de rastreamento de entregas",
-  "start_url": "/painel.html",
+  "start_url": "/login.html",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#1e3a8a",
