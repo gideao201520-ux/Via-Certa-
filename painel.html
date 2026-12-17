@@ -96,7 +96,6 @@
       tocarSom();
     }
 
-    // Pedir permissão de notificação
     if ('Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission();
     }
@@ -140,7 +139,7 @@
         }, function(payload) {
           const novo = payload.new;
           mostrarNotificacao(novo.client_name || 'Cliente');
-          carregarEntregas(); // atualiza a lista
+          carregarEntregas();
         })
         .subscribe();
     }
