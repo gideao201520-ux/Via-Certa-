@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>Nova Entrega – Entrega Rápida</title>
-  <link rel="stylesheet" href="../css/style.css" />
+  <title>Nova Entrega - Entrega Rapida</title>
+  <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -20,7 +20,7 @@
     <div class="card">
       <div class="form-group">
         <label for="client_name">Nome do Cliente *</label>
-        <input type="text" id="client_name" placeholder="Ex: João Silva" />
+        <input type="text" id="client_name" placeholder="Ex: Joao Silva" />
       </div>
 
       <div class="form-group">
@@ -29,18 +29,18 @@
       </div>
 
       <div class="form-group">
-        <label for="pickup_address">Endereço de Coleta *</label>
-        <input type="text" id="pickup_address" placeholder="Rua, número, bairro" />
+        <label for="pickup_address">Endereco de Coleta *</label>
+        <input type="text" id="pickup_address" placeholder="Rua, numero, bairro" />
       </div>
 
       <div class="form-group">
-        <label for="delivery_address">Endereço de Entrega *</label>
-        <input type="text" id="delivery_address" placeholder="Rua, número, bairro" />
+        <label for="delivery_address">Endereco de Entrega *</label>
+        <input type="text" id="delivery_address" placeholder="Rua, numero, bairro" />
       </div>
 
       <div class="form-group">
-        <label for="notes">Observações</label>
-        <textarea id="notes" placeholder="Interfone, ponto de referência, etc."></textarea>
+        <label for="notes">Observacoes</label>
+        <textarea id="notes" placeholder="Interfone, ponto de referencia, etc."></textarea>
       </div>
     </div>
 
@@ -48,92 +48,30 @@
       Criar Pedido e Gerar Link
     </button>
 
-    <!-- Resultado após criar -->
     <div id="resultado" style="display:none;" class="card mt-4">
       <div class="alert alert-success">Pedido criado com sucesso!</div>
-      <p><strong>Código:</strong> <span id="codigo-gerado"></span></p>
+      <p><strong>Codigo:</strong> <span id="codigo-gerado"></span></p>
       <p class="mt-2"><strong>Link de rastreamento:</strong></p>
       <input type="text" id="link-gerado" readonly style="width:100%; padding:10px; margin-top:6px; font-size:0.9rem;" />
-      <button class="btn btn-success mt-3" onclick="copiarLink()">📋 Copiar Link</button>
+      <button class="btn btn-success mt-3" onclick="copiarLink()">Copiar Link</button>
       <a id="btn-abrir-entrega" class="btn btn-outline mt-2" href="#">Abrir Entrega</a>
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-  const SUPABASE_URL = 'https://kvhksuqyjjufncgfjpxd.supabase.co';
-  const SUPABASE_ANON_KEY = 'sb_publishable_5FePpcwCjEhjW5ZauEvPSw_DbGkUePa';
-  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-  function generateTrackingCode() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let code = 'ENT-';
-    for (let i = 0; i < 5; i++) {
-      code += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return code;
-  }
-
-  (async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) window.location.href = 'login.html';
-  })();
-
-  async function criarEntrega() {
-    const client_name = document.getElementById('client_name').value.trim();
-    const client_phone = document.getElementById('client_phone').value.trim();
-    const pickup_address = document.getElementById('pickup_address').value.trim();
-    const delivery_address = document.getElementById('delivery_address').value.trim();
-    const notes = document.getElementById('notes').value.trim();
-
-    if (!client_name || !pickup_address || !delivery_address) {
-      alert('Preencha os campos obrigatorios.');
-      return;
-    }
-
-    const btn = document.getElementById('btn-criar');
-    btn.disabled = true;
-    btn.textContent = 'Criando...';
-
-    const tracking_code = generateTrackingCode();
-
-    const { data, error } = await supabase
-      .from('deliveries')
-      .insert({
-        tracking_code: tracking_code,
-        client_name: client_name,
-        client_phone: client_phone || null,
-        pickup_address: pickup_address,
-        delivery_address: delivery_address,
-        notes: notes || null,
-        status: 'pending'
-      })
-      .select()
-      .single();
-
-    if (error) {
-      alert('Erro ao criar: ' + error.message);
-      btn.disabled = false;
-      btn.textContent = 'Criar Pedido e Gerar Link';
-      return;
-    }
-
-    const link = window.location.origin + '/rastreio.html?code=' + tracking_code;
-    document.getElementById('codigo-gerado').textContent = tracking_code;
-    document.getElementById('link-gerado').value = link;
-    document.getElementById('btn-abrir-entrega').href = 'entrega.html?id=' + data.id;
-    document.getElementById('resultado').style.display = 'block';
-    document.getElementById('btn-criar').style.display = 'none';
-  }
-
-  function copiarLink() {
-    const input = document.getElementById('link-gerado');
-    navigator.clipboard.writeText(input.value);
-    alert('Link copiado!');
-  }
-</script>
   <script>
-    // Proteção de rota
+    const SUPABASE_URL = 'https://kvhksuqyjjufncgfjpxd.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_5FePpcwCjEhjW5ZauEvPSw_DbGkUePa';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function generateTrackingCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = 'ENT-';
+      for (let i = 0; i < 5; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) window.location.href = 'login.html';
@@ -147,7 +85,7 @@
       const notes = document.getElementById('notes').value.trim();
 
       if (!client_name || !pickup_address || !delivery_address) {
-        showAlert('Preencha os campos obrigatórios (*).', 'error');
+        alert('Preencha os campos obrigatorios.');
         return;
       }
 
@@ -160,11 +98,11 @@
       const { data, error } = await supabase
         .from('deliveries')
         .insert({
-          tracking_code,
-          client_name,
-          client_phone,
-          pickup_address,
-          delivery_address,
+          tracking_code: tracking_code,
+          client_name: client_name,
+          client_phone: client_phone || null,
+          pickup_address: pickup_address,
+          delivery_address: delivery_address,
           notes: notes || null,
           status: 'pending'
         })
@@ -172,40 +110,24 @@
         .single();
 
       if (error) {
-        showAlert('Erro ao criar: ' + error.message, 'error');
+        alert('Erro ao criar: ' + error.message);
         btn.disabled = false;
         btn.textContent = 'Criar Pedido e Gerar Link';
         return;
       }
 
-      // Mostra resultado
-      const baseUrl = window.location.origin;
-      const link = `${baseUrl}/rastreio.html?code=${tracking_code}`;
-
+      const link = window.location.origin + '/rastreio.html?code=' + tracking_code;
       document.getElementById('codigo-gerado').textContent = tracking_code;
       document.getElementById('link-gerado').value = link;
-      document.getElementById('btn-abrir-entrega').href = `entrega.html?id=${data.id}`;
+      document.getElementById('btn-abrir-entrega').href = 'entrega.html?id=' + data.id;
       document.getElementById('resultado').style.display = 'block';
       document.getElementById('btn-criar').style.display = 'none';
-
-      // Scroll para o resultado
-      document.getElementById('resultado').scrollIntoView({ behavior: 'smooth' });
     }
 
     function copiarLink() {
       const input = document.getElementById('link-gerado');
-      input.select();
-      navigator.clipboard.writeText(input.value).then(() => {
-        showAlert('Link copiado! Agora é só colar no WhatsApp.', 'success');
-      });
-    }
-
-    function showAlert(msg, type) {
-      const el = document.getElementById('alert');
-      el.className = `alert alert-${type}`;
-      el.textContent = msg;
-      el.style.display = 'block';
-      setTimeout(() => el.style.display = 'none', 4000);
+      navigator.clipboard.writeText(input.value);
+      alert('Link copiado!');
     }
   </script>
 </body>
