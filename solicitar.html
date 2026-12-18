@@ -42,89 +42,29 @@
       </div>
 
       <div class="form-group">
-        <label>Urgente?</label>
-        <div style="display:flex; gap:16px; margin-top:6px;">
-          <label><input type="radio" name="urgente" value="nao" checked /> Não</label>
-          <label><input type="radio" name="urgente" value="sim" /> Sim</label>
-        </div>
+        <label>Tipo de solicitação</label>
+        <select id="tipo_solicitacao" onchange="mostrarCamposExtras()">
+          <option value="agora">Para hoje / o mais rápido possível</option>
+          <option value="horario">Preciso até um horário específico</option>
+          <option value="agendado">Agendar para outra data</option>
+          <option value="semanal">Coleta fixa semanal</option>
+        </select>
       </div>
 
-      <div class="form-group">
-        <label for="notes">Observações</label>
-        <textarea id="notes" placeholder="Interfone, referência, etc."></textarea>
+      <div id="campo-horario" class="form-group" style="display:none;">
+        <label for="horario_limite">Horário limite *</label>
+        <input type="time" id="horario_limite" />
       </div>
-    </div>
 
-    <button class="btn btn-primary" id="btn-enviar" onclick="enviarSolicitacao()">
-      Enviar Solicitação
-    </button>
+      <div id="campo-data" class="form-group" style="display:none;">
+        <label for="data_agendada">Data desejada *</label>
+        <input type="date" id="data_agendada" />
+      </div>
 
-    <div id="sucesso" style="display:none;" class="card mt-4">
-      <div class="alert alert-success">Solicitação enviada com sucesso!</div>
-      <p>Aguarde o retorno no WhatsApp com o valor e o link de rastreamento.</p>
-    </div>
-  </div>
-
-  <script>
-    const SUPABASE_URL = 'https://kvhksuqyjjufncgfjpxd.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_5FePpcwCjEhjW5ZauEvPSw_DbGkUePa';
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    function generateTrackingCode() {
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let code = 'ENT-';
-      for (let i = 0; i < 5; i++) {
-        code += chars.charAt(Math.floor(Math.random() * chars.length));
-      }
-      return code;
-    }
-
-    async function enviarSolicitacao() {
-      const client_name = document.getElementById('client_name').value.trim();
-      const client_phone = document.getElementById('client_phone').value.trim();
-      const pickup_address = document.getElementById('pickup_address').value.trim();
-      const delivery_address = document.getElementById('delivery_address').value.trim();
-      const valor = document.getElementById('valor_declarado').value.trim();
-      const urgente = document.querySelector('input[name="urgente"]:checked').value === 'sim';
-      const notes = document.getElementById('notes').value.trim();
-
-      if (!client_name || !client_phone || !pickup_address || !delivery_address) {
-        alert('Preencha os campos obrigatórios.');
-        return;
-      }
-
-      const btn = document.getElementById('btn-enviar');
-      btn.disabled = true;
-      btn.textContent = 'Enviando...';
-
-      const tracking_code = generateTrackingCode();
-
-      let observacoes = notes;
-      if (valor) observacoes += (observacoes ? ' | ' : '') + 'Valor declarado: R$ ' + valor;
-      if (urgente) observacoes += (observacoes ? ' | ' : '') + 'URGENTE';
-
-      const { error } = await db
-        .from('deliveries')
-        .insert({
-          tracking_code: tracking_code,
-          client_name: client_name,
-          client_phone: client_phone,
-          pickup_address: pickup_address,
-          delivery_address: delivery_address,
-          notes: observacoes || null,
-          status: 'pending'
-        });
-
-      if (error) {
-        alert('Erro ao enviar: ' + error.message);
-        btn.disabled = false;
-        btn.textContent = 'Enviar Solicitação';
-        return;
-      }
-
-      document.getElementById('sucesso').style.display = 'block';
-      document.getElementById('btn-enviar').style.display = 'none';
-    }
-  </script>
-</body>
-</html>
+      <div id="campo-semanal" class="form-group" style="display:none;">
+        <label>Dias da semana *</label>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:6px;">
+          <label><input type="checkbox" name="dias" value="Segunda" /> Segunda</label>
+          <label><input type="checkbox" name="dias" value="Terça" /> Terça</label>
+          <label><input type="checkbox" name="dias" value="Quarta" /> Quarta</label>
+          <label><input type="checkbox" name="dias" value="Quinta" />
