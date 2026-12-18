@@ -6,28 +6,6 @@
   <title>Solicitar Entrega - Via Certa</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <style>
-    .sugestoes {
-      position: absolute;
-      background: white;
-      border: 1px solid #ddd;
-      border-radius: 8px;
-      max-height: 200px;
-      overflow-y: auto;
-      width: 100%;
-      z-index: 100;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-    }
-    .sugestoes div {
-      padding: 10px 12px;
-      cursor: pointer;
-      border-bottom: 1px solid #f0f0f0;
-    }
-    .sugestoes div:hover {
-      background: #f5f5f5;
-    }
-    .form-group { position: relative; }
-  </style>
 </head>
 <body>
   <div class="container">
@@ -35,9 +13,9 @@
       <h1>Solicitar Entrega</h1>
     </div>
 
-    <div id="alert" style="display:none;"></div>
-
     <div class="card">
+      <p class="text-muted mb-3">Preencha os dados e aguarde o retorno no WhatsApp com o valor e o link de rastreamento.</p>
+
       <div class="form-group">
         <label for="client_name">Seu Nome *</label>
         <input type="text" id="client_name" placeholder="Ex: Maria Silva" />
@@ -50,45 +28,40 @@
 
       <div class="form-group">
         <label for="pickup_address">Endereço de Coleta *</label>
-        <input type="text" id="pickup_address" placeholder="Digite a rua e número" autocomplete="off" />
-        <div id="sugestoes-pickup" class="sugestoes" style="display:none;"></div>
+        <input type="text" id="pickup_address" placeholder="Rua, número, bairro, cidade" />
       </div>
 
       <div class="form-group">
         <label for="delivery_address">Endereço de Entrega *</label>
-        <input type="text" id="delivery_address" placeholder="Digite a rua e número" autocomplete="off" />
-        <div id="sugestoes-delivery" class="sugestoes" style="display:none;"></div>
+        <input type="text" id="delivery_address" placeholder="Rua, número, bairro, cidade" />
       </div>
 
       <div class="form-group">
-        <label for="valor_declarado">Valor declarado do malote (R$) *</label>
-        <input type="number" id="valor_declarado" placeholder="Ex: 1500" min="0" step="0.01" />
+        <label for="valor_declarado">Valor declarado do malote (R$)</label>
+        <input type="number" id="valor_declarado" placeholder="Ex: 1500 (opcional)" min="0" step="0.01" />
       </div>
 
       <div class="form-group">
         <label>Urgente?</label>
         <div style="display:flex; gap:16px; margin-top:6px;">
           <label><input type="radio" name="urgente" value="nao" checked /> Não</label>
-          <label><input type="radio" name="urgente" value="sim" /> Sim (+50%)</label>
+          <label><input type="radio" name="urgente" value="sim" /> Sim</label>
         </div>
       </div>
 
-      <button class="btn btn-outline" id="btn-calcular" onclick="calcularPreco()">Calcular Valor</button>
-
-      <div id="resultado-calculo" style="display:none; margin-top:16px; padding:12px; background:#f0fdf4; border-radius:8px;">
-        <p><strong>Distância estimada:</strong> <span id="distancia"></span> km</p>
-        <p><strong>Preço final:</strong> <span id="preco-final" style="font-size:1.3rem; font-weight:700; color:#166534;"></span></p>
-        <p id="aviso-consulta" style="display:none; color:#b45309; font-weight:600;">SOB CONSULTA — valor acima de R$ 10.000</p>
+      <div class="form-group">
+        <label for="notes">Observações</label>
+        <textarea id="notes" placeholder="Interfone, referência, etc."></textarea>
       </div>
     </div>
 
-    <button class="btn btn-primary mt-3" id="btn-enviar" onclick="enviarSolicitacao()" disabled>
+    <button class="btn btn-primary" id="btn-enviar" onclick="enviarSolicitacao()">
       Enviar Solicitação
     </button>
 
     <div id="sucesso" style="display:none;" class="card mt-4">
       <div class="alert alert-success">Solicitação enviada com sucesso!</div>
-      <p>Em breve você receberá o link de rastreamento no WhatsApp.</p>
+      <p>Aguarde o retorno no WhatsApp com o valor e o link de rastreamento.</p>
     </div>
   </div>
 
@@ -96,11 +69,6 @@
     const SUPABASE_URL = 'https://kvhksuqyjjufncgfjpxd.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_5FePpcwCjEhjW5ZauEvPSw_DbGkUePa';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    let precoCalculado = null;
-    let distanciaCalculada = null;
-    let pickupCoords = null;
-    let deliveryCoords = null;
 
     function generateTrackingCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -111,128 +79,17 @@
       return code;
     }
 
-    async function buscarSugestoes(query, containerId, inputId, coordVar) {
-      if (query.length < 4) {
-        document.getElementById(containerId).style.display = 'none';
-        return;
-      }
-
-      const url = 'https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(query + ', Brasil') + '&limit=5&countrycodes=br';
-      try {
-        const res = await fetch(url, { headers: { 'Accept-Language': 'pt-BR' } });
-        const data = await res.json();
-        const container = document.getElementById(containerId);
-        container.innerHTML = '';
-
-        if (!data || data.length === 0) {
-          container.style.display = 'none';
-          return;
-        }
-
-        data.forEach(item => {
-          const div = document.createElement('div');
-          div.textContent = item.display_name;
-          div.onclick = function() {
-            document.getElementById(inputId).value = item.display_name;
-            if (coordVar === 'pickup') {
-              pickupCoords = { lat: parseFloat(item.lat), lon: parseFloat(item.lon) };
-            } else {
-              deliveryCoords = { lat: parseFloat(item.lat), lon: parseFloat(item.lon) };
-            }
-            container.style.display = 'none';
-          };
-          container.appendChild(div);
-        });
-        container.style.display = 'block';
-      } catch (e) {
-        document.getElementById(containerId).style.display = 'none';
-      }
-    }
-
-    document.getElementById('pickup_address').addEventListener('input', function() {
-      buscarSugestoes(this.value, 'sugestoes-pickup', 'pickup_address', 'pickup');
-    });
-
-    document.getElementById('delivery_address').addEventListener('input', function() {
-      buscarSugestoes(this.value, 'sugestoes-delivery', 'delivery_address', 'delivery');
-    });
-
-    function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
-      const R = 6371;
-      const dLat = (lat2 - lat1) * Math.PI / 180;
-      const dLon = (lon2 - lon1) * Math.PI / 180;
-      const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                Math.sin(dLon/2) * Math.sin(dLon/2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-      return R * c * 1.3;
-    }
-
-    function calcularPrecoFinal(km, valorDeclarado, urgente) {
-      if (valorDeclarado > 10000) {
-        return { preco: null, consulta: true };
-      }
-
-      let base = 20 + (3 * km);
-      if (base < 25) base = 25;
-
-      let adicionalValor = 0;
-      if (valorDeclarado > 2000 && valorDeclarado <= 10000) {
-        adicionalValor = base * 0.15;
-      }
-
-      let subtotal = base + adicionalValor;
-      let adicionalUrgencia = urgente ? subtotal * 0.50 : 0;
-      let total = subtotal + adicionalUrgencia;
-
-      return { preco: total, consulta: false };
-    }
-
-    function calcularPreco() {
-      const valor = parseFloat(document.getElementById('valor_declarado').value) || 0;
-      const urgente = document.querySelector('input[name="urgente"]:checked').value === 'sim';
-
-      if (!pickupCoords || !deliveryCoords) {
-        alert('Selecione os endereços nas sugestões que aparecem enquanto digita.');
-        return;
-      }
-
-      const km = calcularDistanciaKm(pickupCoords.lat, pickupCoords.lon, deliveryCoords.lat, deliveryCoords.lon);
-      distanciaCalculada = km;
-
-      const resultado = calcularPrecoFinal(km, valor, urgente);
-
-      document.getElementById('distancia').textContent = km.toFixed(1);
-      document.getElementById('resultado-calculo').style.display = 'block';
-
-      if (resultado.consulta) {
-        document.getElementById('preco-final').textContent = 'SOB CONSULTA';
-        document.getElementById('aviso-consulta').style.display = 'block';
-        precoCalculado = null;
-        document.getElementById('btn-enviar').disabled = true;
-      } else {
-        document.getElementById('preco-final').textContent = 'R$ ' + resultado.preco.toFixed(2).replace('.', ',');
-        document.getElementById('aviso-consulta').style.display = 'none';
-        precoCalculado = resultado.preco;
-        document.getElementById('btn-enviar').disabled = false;
-      }
-    }
-
     async function enviarSolicitacao() {
       const client_name = document.getElementById('client_name').value.trim();
       const client_phone = document.getElementById('client_phone').value.trim();
       const pickup_address = document.getElementById('pickup_address').value.trim();
       const delivery_address = document.getElementById('delivery_address').value.trim();
-      const valor = parseFloat(document.getElementById('valor_declarado').value) || 0;
+      const valor = document.getElementById('valor_declarado').value.trim();
       const urgente = document.querySelector('input[name="urgente"]:checked').value === 'sim';
+      const notes = document.getElementById('notes').value.trim();
 
       if (!client_name || !client_phone || !pickup_address || !delivery_address) {
-        alert('Preencha todos os campos obrigatórios.');
-        return;
-      }
-
-      if (precoCalculado === null) {
-        alert('Calcule o valor antes de enviar.');
+        alert('Preencha os campos obrigatórios.');
         return;
       }
 
@@ -241,10 +98,10 @@
       btn.textContent = 'Enviando...';
 
       const tracking_code = generateTrackingCode();
-      const notes = 'Valor declarado: R$ ' + valor.toFixed(2) + 
-                    (urgente ? ' | URGENTE' : '') + 
-                    ' | Distância: ' + distanciaCalculada.toFixed(1) + ' km' +
-                    ' | Preço: R$ ' + precoCalculado.toFixed(2);
+
+      let observacoes = notes;
+      if (valor) observacoes += (observacoes ? ' | ' : '') + 'Valor declarado: R$ ' + valor;
+      if (urgente) observacoes += (observacoes ? ' | ' : '') + 'URGENTE';
 
       const { error } = await db
         .from('deliveries')
@@ -254,7 +111,7 @@
           client_phone: client_phone,
           pickup_address: pickup_address,
           delivery_address: delivery_address,
-          notes: notes,
+          notes: observacoes || null,
           status: 'pending'
         });
 
