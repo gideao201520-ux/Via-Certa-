@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>Entrega - Entrega Rapida</title>
+  <title>Entrega - Via Certa</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -27,6 +27,9 @@
 
     <div class="card">
       <div id="info-cliente" class="card-meta"></div>
+      <a id="btn-whatsapp" class="btn btn-success mt-2" style="display:none;" target="_blank">
+        Abrir WhatsApp do cliente
+      </a>
     </div>
 
     <div id="map"></div>
@@ -122,12 +125,22 @@
 
       delivery = data;
       document.getElementById('titulo-codigo').textContent = data.tracking_code;
-      document.getElementById('info-cliente').innerHTML =
-        '<strong>' + data.client_name + '</strong>' +
-        (data.client_phone ? ' · ' + data.client_phone : '') + '<br/>' +
-        '<span class="text-muted">Coleta:</span> ' + data.pickup_address + '<br/>' +
-        '<span class="text-muted">Entrega:</span> ' + data.delivery_address +
-        (data.notes ? '<br/><span class="text-muted">Obs:</span> ' + data.notes : '');
+
+      let info = '<strong>' + data.client_name + '</strong>';
+      if (data.client_phone) info += ' · ' + data.client_phone;
+      info += '<br/><span class="text-muted">Coleta:</span> ' + data.pickup_address;
+      info += '<br/><span class="text-muted">Entrega:</span> ' + data.delivery_address;
+      if (data.notes) info += '<br/><span class="text-muted">Obs:</span> ' + data.notes;
+
+      document.getElementById('info-cliente').innerHTML = info;
+
+      if (data.client_phone) {
+        const numero = data.client_phone.replace(/\D/g, '');
+        const link = 'https://wa.me/55' + numero;
+        const btn = document.getElementById('btn-whatsapp');
+        btn.href = link;
+        btn.style.display = 'block';
+      }
 
       document.querySelectorAll('#lista-status li').forEach(function(li) {
         li.classList.remove('active');
