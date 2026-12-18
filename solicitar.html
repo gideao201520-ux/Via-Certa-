@@ -37,8 +37,12 @@
       </div>
 
       <div class="form-group">
-        <label for="valor_declarado">Valor declarado do malote (R$)</label>
-        <input type="number" id="valor_declarado" placeholder="Ex: 1500 (opcional)" min="0" step="0.01" />
+        <label for="valor_declarado">Valor declarado do malote (R$) *</label>
+        <input type="number" id="valor_declarado" placeholder="Ex: 1500" min="0" step="0.01" required />
+      </div>
+
+      <div id="info-taxa" style="display:none; margin:8px 0; padding:10px; background:#f0fdf4; border-radius:8px; font-size:0.95rem;">
+        <span id="texto-taxa"></span>
       </div>
 
       <div class="form-group">
@@ -49,6 +53,14 @@
           <option value="agendado">Agendar para outra data</option>
           <option value="semanal">Coleta fixa semanal</option>
         </select>
+      </div>
+
+      <div id="campo-horario-max" class="form-group" style="display:none;">
+        <label for="horario_maximo">Horário máximo para estar no local da retirada *</label>
+        <input type="time" id="horario_maximo" />
+        <div id="aviso-urgente" style="display:none; margin-top:8px; color:#b45309; font-weight:600; font-size:0.9rem;">
+          Urgente: adicional de 15% sobre o valor final da corrida.
+        </div>
       </div>
 
       <div id="campo-horario" class="form-group" style="display:none;">
@@ -73,14 +85,6 @@
         </div>
         <label for="horario_semanal" style="margin-top:10px; display:block;">Horário preferencial</label>
         <input type="time" id="horario_semanal" />
-      </div>
-
-      <div class="form-group">
-        <label>Urgente?</label>
-        <div style="display:flex; gap:16px; margin-top:6px;">
-          <label><input type="radio" name="urgente" value="nao" checked /> Não</label>
-          <label><input type="radio" name="urgente" value="sim" /> Sim</label>
-        </div>
       </div>
 
       <div class="form-group">
@@ -114,11 +118,56 @@
     }
 
     const selectTipo = document.getElementById('tipo_solicitacao');
+    const campoHorarioMax = document.getElementById('campo-horario-max');
+    const avisoUrgente = document.getElementById('aviso-urgente');
+    const inputHorarioMax = document.getElementById('horario_maximo');
+
     selectTipo.addEventListener('change', function() {
       const tipo = this.value;
+      campoHorarioMax.style.display = tipo === 'agora' ? 'block' : 'none';
       document.getElementById('campo-horario').style.display = tipo === 'horario' ? 'block' : 'none';
       document.getElementById('campo-data').style.display = tipo === 'agendado' ? 'block' : 'none';
       document.getElementById('campo-semanal').style.display = tipo === 'semanal' ? 'block' : 'none';
+      if (tipo !== 'agora') avisoUrgente.style.display = 'none';
+    });
+
+    inputHorarioMax.addEventListener('change', verificarUrgente);
+
+    function verificarUrgente() {
+      const horario = inputHorarioMax.value;
+      if (!horario) {
+        avisoUrgente.style.display = 'none';
+        return;
+      }
+      const agora = new Date();
+      const [h, m] = horario.split(':').map(Number);
+      const limite = new Date();
+      limite.setHours(h, m, 0, 0);
+      const diffMin = (limite - agora) / 60000;
+      avisoUrgente.style.display = (diffMin >= 0 && diffMin <= 15) ? 'block' : 'none';
+    }
+
+    const inputValor = document.getElementById('valor_declarado');
+    const infoTaxa = document.getElementById('info-taxa');
+    const textoTaxa = document.getElementById('texto-taxa');
+
+    inputValor.addEventListener('input', function() {
+      const valor = parseFloat(this.value) || 0;
+      if (valor <= 0) {
+        infoTaxa.style.display = 'none';
+        return;
+      }
+      infoTaxa.style.display = 'block';
+      if (valor > 10000) {
+        textoTaxa.textContent = 'Valor acima de R$ 10.000: SOB CONSULTA';
+        textoTaxa.style.color = '#b45309';
+      } else if (valor > 2000) {
+        textoTaxa.textContent = 'Adicional de 15% sobre o valor da corrida (valor declarado entre R$ 2.001 e R$ 10.000)';
+        textoTaxa.style.color = '#166534';
+      } else {
+        textoTaxa.textContent = 'Sem adicional por valor declarado (até R$ 2.000)';
+        textoTaxa.style.color = '#166534';
+      }
     });
 
     document.getElementById('btn-enviar').addEventListener('click', enviarSolicitacao);
@@ -128,19 +177,40 @@
       const client_phone = document.getElementById('client_phone').value.trim();
       const pickup_address = document.getElementById('pickup_address').value.trim();
       const delivery_address = document.getElementById('delivery_address').value.trim();
-      const valor = document.getElementById('valor_declarado').value.trim();
-      const urgente = document.querySelector('input[name="urgente"]:checked').value === 'sim';
+      const valor = parseFloat(document.getElementById('valor_declarado').value);
       const notes = document.getElementById('notes').value.trim();
       const tipo = document.getElementById('tipo_solicitacao').value;
 
-      if (!client_name || !client_phone || !pickup_address || !delivery_address) {
-        alert('Preencha os campos obrigatórios.');
+      if (!client_name || !client_phone || !pickup_address || !delivery_address || !valor || valor <= 0) {
+        alert('Preencha todos os campos obrigatórios, incluindo o valor do malote.');
+        return;
+      }
+
+      if (valor > 10000) {
+        alert('Valores acima de R$ 10.000 são sob consulta. Entre em contato pelo WhatsApp.');
         return;
       }
 
       let infoExtra = '';
+      let urgente = false;
 
-      if (tipo === 'horario') {
+      if (tipo === 'agora') {
+        const horario = document.getElementById('horario_maximo').value;
+        if (!horario) {
+          alert('Informe o horário máximo para a retirada.');
+          return;
+        }
+        infoExtra = 'Para hoje. Horário máximo na retirada: ' + horario;
+        const agora = new Date();
+        const [h, m] = horario.split(':').map(Number);
+        const limite = new Date();
+        limite.setHours(h, m, 0, 0);
+        const diffMin = (limite - agora) / 60000;
+        if (diffMin >= 0 && diffMin <= 15) {
+          urgente = true;
+          infoExtra += ' | URGENTE (+15%)';
+        }
+      } else if (tipo === 'horario') {
         const horario = document.getElementById('horario_limite').value;
         if (!horario) {
           alert('Informe o horário limite.');
@@ -163,9 +233,10 @@
         const horarioSemanal = document.getElementById('horario_semanal').value;
         infoExtra = 'Coleta fixa: ' + dias.join(', ');
         if (horarioSemanal) infoExtra += ' às ' + horarioSemanal;
-      } else {
-        infoExtra = 'Para hoje / o mais rápido possível';
       }
+
+      let adicionalValor = valor > 2000 ? 'Adicional 15% por valor declarado' : 'Sem adicional por valor';
+      infoExtra += ' | ' + adicionalValor;
 
       const btn = document.getElementById('btn-enviar');
       btn.disabled = true;
@@ -174,8 +245,6 @@
       const tracking_code = generateTrackingCode();
 
       let observacoes = infoExtra;
-      if (valor) observacoes += ' | Valor declarado: R$ ' + valor;
-      if (urgente) observacoes += ' | URGENTE';
       if (notes) observacoes += ' | ' + notes;
 
       const { error } = await db
