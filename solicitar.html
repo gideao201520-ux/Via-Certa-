@@ -42,8 +42,8 @@
       </div>
 
       <div class="form-group">
-        <label>Tipo de solicitação</label>
-        <select id="tipo_solicitacao" onchange="mostrarCamposExtras()">
+        <label for="tipo_solicitacao">Tipo de solicitação</label>
+        <select id="tipo_solicitacao">
           <option value="agora">Para hoje / o mais rápido possível</option>
           <option value="horario">Preciso até um horário específico</option>
           <option value="agendado">Agendar para outra data</option>
@@ -67,4 +67,139 @@
           <label><input type="checkbox" name="dias" value="Segunda" /> Segunda</label>
           <label><input type="checkbox" name="dias" value="Terça" /> Terça</label>
           <label><input type="checkbox" name="dias" value="Quarta" /> Quarta</label>
-          <label><input type="checkbox" name="dias" value="Quinta" />
+          <label><input type="checkbox" name="dias" value="Quinta" /> Quinta</label>
+          <label><input type="checkbox" name="dias" value="Sexta" /> Sexta</label>
+          <label><input type="checkbox" name="dias" value="Sábado" /> Sábado</label>
+        </div>
+        <label for="horario_semanal" style="margin-top:10px; display:block;">Horário preferencial</label>
+        <input type="time" id="horario_semanal" />
+      </div>
+
+      <div class="form-group">
+        <label>Urgente?</label>
+        <div style="display:flex; gap:16px; margin-top:6px;">
+          <label><input type="radio" name="urgente" value="nao" checked /> Não</label>
+          <label><input type="radio" name="urgente" value="sim" /> Sim</label>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="notes">Observações</label>
+        <textarea id="notes" placeholder="Interfone, referência, etc."></textarea>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="btn-enviar" style="margin-top:16px;">
+      Enviar Solicitação
+    </button>
+
+    <div id="sucesso" style="display:none;" class="card mt-4">
+      <div class="alert alert-success">Solicitação enviada com sucesso!</div>
+      <p>Aguarde o retorno no WhatsApp com o valor e o link de rastreamento.</p>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://kvhksuqyjjufncgfjpxd.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_5FePpcwCjEhjW5ZauEvPSw_DbGkUePa';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function generateTrackingCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = 'ENT-';
+      for (let i = 0; i < 5; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
+    const selectTipo = document.getElementById('tipo_solicitacao');
+    selectTipo.addEventListener('change', function() {
+      const tipo = this.value;
+      document.getElementById('campo-horario').style.display = tipo === 'horario' ? 'block' : 'none';
+      document.getElementById('campo-data').style.display = tipo === 'agendado' ? 'block' : 'none';
+      document.getElementById('campo-semanal').style.display = tipo === 'semanal' ? 'block' : 'none';
+    });
+
+    document.getElementById('btn-enviar').addEventListener('click', enviarSolicitacao);
+
+    async function enviarSolicitacao() {
+      const client_name = document.getElementById('client_name').value.trim();
+      const client_phone = document.getElementById('client_phone').value.trim();
+      const pickup_address = document.getElementById('pickup_address').value.trim();
+      const delivery_address = document.getElementById('delivery_address').value.trim();
+      const valor = document.getElementById('valor_declarado').value.trim();
+      const urgente = document.querySelector('input[name="urgente"]:checked').value === 'sim';
+      const notes = document.getElementById('notes').value.trim();
+      const tipo = document.getElementById('tipo_solicitacao').value;
+
+      if (!client_name || !client_phone || !pickup_address || !delivery_address) {
+        alert('Preencha os campos obrigatórios.');
+        return;
+      }
+
+      let infoExtra = '';
+
+      if (tipo === 'horario') {
+        const horario = document.getElementById('horario_limite').value;
+        if (!horario) {
+          alert('Informe o horário limite.');
+          return;
+        }
+        infoExtra = 'Horário limite: ' + horario;
+      } else if (tipo === 'agendado') {
+        const data = document.getElementById('data_agendada').value;
+        if (!data) {
+          alert('Informe a data desejada.');
+          return;
+        }
+        infoExtra = 'Agendado para: ' + data.split('-').reverse().join('/');
+      } else if (tipo === 'semanal') {
+        const dias = Array.from(document.querySelectorAll('input[name="dias"]:checked')).map(el => el.value);
+        if (dias.length === 0) {
+          alert('Selecione pelo menos um dia da semana.');
+          return;
+        }
+        const horarioSemanal = document.getElementById('horario_semanal').value;
+        infoExtra = 'Coleta fixa: ' + dias.join(', ');
+        if (horarioSemanal) infoExtra += ' às ' + horarioSemanal;
+      } else {
+        infoExtra = 'Para hoje / o mais rápido possível';
+      }
+
+      const btn = document.getElementById('btn-enviar');
+      btn.disabled = true;
+      btn.textContent = 'Enviando...';
+
+      const tracking_code = generateTrackingCode();
+
+      let observacoes = infoExtra;
+      if (valor) observacoes += ' | Valor declarado: R$ ' + valor;
+      if (urgente) observacoes += ' | URGENTE';
+      if (notes) observacoes += ' | ' + notes;
+
+      const { error } = await db
+        .from('deliveries')
+        .insert({
+          tracking_code: tracking_code,
+          client_name: client_name,
+          client_phone: client_phone,
+          pickup_address: pickup_address,
+          delivery_address: delivery_address,
+          notes: observacoes,
+          status: 'pending'
+        });
+
+      if (error) {
+        alert('Erro ao enviar: ' + error.message);
+        btn.disabled = false;
+        btn.textContent = 'Enviar Solicitação';
+        return;
+      }
+
+      document.getElementById('sucesso').style.display = 'block';
+      btn.style.display = 'none';
+    }
+  </script>
+</body>
+</html>
