@@ -108,6 +108,9 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_5FePpcwCjEhjW5ZauEvPSw_DbGkUePa';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    const CALLMEBOT_PHONE = '553488179099';
+    const CALLMEBOT_APIKEY = '4587415';
+
     function generateTrackingCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let code = 'ENT-';
@@ -115,6 +118,17 @@
         code += chars.charAt(Math.floor(Math.random() * chars.length));
       }
       return code;
+    }
+
+    async function enviarWhatsApp(mensagem) {
+      const url = 'https://api.callmebot.com/whatsapp.php?phone=' + CALLMEBOT_PHONE +
+                  '&text=' + encodeURIComponent(mensagem) +
+                  '&apikey=' + CALLMEBOT_APIKEY;
+      try {
+        await fetch(url);
+      } catch (e) {
+        console.log('Aviso WhatsApp não enviado');
+      }
     }
 
     const selectTipo = document.getElementById('tipo_solicitacao');
@@ -265,6 +279,17 @@
         btn.textContent = 'Enviar Solicitação';
         return;
       }
+
+      const msgWhats = 'Nova solicitação Via Certa!\n' +
+                       'Cliente: ' + client_name + '\n' +
+                       'WhatsApp: ' + client_phone + '\n' +
+                       'Coleta: ' + pickup_address + '\n' +
+                       'Entrega: ' + delivery_address + '\n' +
+                       'Valor: R$ ' + valor.toFixed(2) + '\n' +
+                       observacoes + '\n' +
+                       'Código: ' + tracking_code;
+
+      enviarWhatsApp(msgWhats);
 
       document.getElementById('sucesso').style.display = 'block';
       btn.style.display = 'none';
